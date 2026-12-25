@@ -3,7 +3,8 @@ includes:
 
 parameters:
     level: 10
-    phpVersion: 80300
+    phpVersion:
+        min: 80300
     paths:
         - src/
         - tests/

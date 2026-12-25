@@ -23,23 +23,24 @@
         }
     ],
     "require": {
-        "php": ">=8.3",
-        "berry/html": ">=0.14",
+        "php": "^8.3",
+        "berry/html": ">=0.14.4",
         "berry/extension-method-stub-generator": ">=0.3",
-        "symfony/framework-bundle": "^7|^8"
+        "symfony/framework-bundle": "^7.4|^8"
     },
     "require-dev": {
         "carthage-software/mago": "^1.59",
-        "pestphp/pest": "^4",
+        "pestphp/pest": "^4|^5",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-symfony": "^2.0",
-        "symfony/asset": "^7|^8",
-        "symfony/asset-mapper": "^7|^8",
-        "symfony/form": "^7|^8",
-        "symfony/security-bundle": "^7|^8",
-        "symfony/ux-icons": "^2"
+        "symfony/asset": "^7.4|^8",
+        "symfony/asset-mapper": "^7.4|^8",
+        "symfony/form": "^7.4|^8",
+        "symfony/security-bundle": "^7.4|^8",
+        "symfony/translation-contracts": "^3",
+        "symfony/ux-icons": "^2|^3"
     },
     "scripts": {
         "test": "php vendor/bin/pest",
@@ -54,6 +55,7 @@
         "symfony/asset": "Allows generating asset URLs within components",
         "symfony/asset-mapper": "Allows rendering the importmap within components",
         "symfony/form": "Allows rendering Symfony forms with Berry",
+        "symfony/translation": "Allows translating texts within components and forms",
         "symfony/ux-icons": "Required to render icons via the IconFactory",
         "symfony/security-bundle": "Allows accessing the current user, token or check permissions within components",
         "twig/twig": "Allows rendering twig blocks and templates with Berry"

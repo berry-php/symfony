@@ -8,6 +8,7 @@ use Closure;
 use Berry\Symfony\DependencyInjection\Compiler\AsTwigViewPass;
 use Berry\Symfony\ErrorRenderer\AbstractErrorPage;
 use Berry\Symfony\ErrorRenderer\BerryErrorRenderer;
+use Berry\Symfony\EventListener\ElementResponseListener;
 use Berry\Symfony\Form\Elements\ButtonFormElement;
 use Berry\Symfony\Form\Elements\CheckboxFormElement;
 use Berry\Symfony\Form\Elements\ChoiceFormElement;
@@ -16,6 +17,7 @@ use Berry\Symfony\Form\Elements\TextAreaFormElement;
 use Berry\Symfony\Form\FormElementRegistry;
 use Berry\Symfony\Form\FormRenderer;
 use Berry\Symfony\Form\FormRendererInterface;
+use Berry\Symfony\Form\FormTheme;
 use Berry\Symfony\Locator\AbstractServiceLocator;
 use Berry\Symfony\Locator\ComponentServiceLocator;
 use Berry\Symfony\Twig\TwigViewExtension;
@@ -23,9 +25,6 @@ use Berry\Symfony\UX\IconFactory;
 use Berry\Symfony\UX\IconFactoryInterface;
 use Berry\Symfony\View\Attribute\AsTwigView;
 use Override;
-use ReflectionClass;
-use ReflectionNamedType;
-use Reflector;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -34,6 +33,7 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\ErrorHandler\ErrorRenderer\HtmlErrorRenderer;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
+use Symfony\Component\HttpKernel\KernelEvents;
 use Twig\Extension\AbstractExtension;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
@@ -53,12 +53,7 @@ class BerryBundle extends AbstractBundle
         $container->registerAttributeForAutoconfiguration(AsTwigView::class, static function (
             ChildDefinition $definition,
             AsTwigView $attribute,
-            Reflector $reflector,
         ): void {
-            if ($reflector instanceof ReflectionClass && self::hasRequiredRuntimeConstructorParameter($reflector)) {
-                $definition->setAutowired(false);
-            }
-
             $definition->addTag(AsTwigViewPass::TAG, ['name' => $attribute->name]);
         });
 
@@ -85,6 +80,18 @@ class BerryBundle extends AbstractBundle
             ->thenInvalid('%s must be a class extending ' . AbstractErrorPage::class)
             ->end()
             ->end()
+            ->scalarNode('form_theme')
+            ->info('FormTheme service that adds CSS classes to forms')
+            ->defaultNull()
+            ->validate()
+            ->ifTrue(
+                static fn(mixed $class): bool => (
+                    $class !== null && (!is_string($class) || !is_a($class, FormTheme::class, true))
+                ),
+            )
+            ->thenInvalid('%s must be a class extending ' . FormTheme::class)
+            ->end()
+            ->end()
             ->end();
     }
 
@@ -105,6 +112,10 @@ class BerryBundle extends AbstractBundle
             ->public()
             ->args([tagged_iterator(AbstractServiceLocator::TAG)])
             ->tag('container.service_locator');
+
+        $services
+            ->set(ElementResponseListener::class)
+            ->tag('kernel.event_listener', ['event' => KernelEvents::VIEW]);
 
         if (is_string($config['error_page'])) {
             $services
@@ -136,7 +147,12 @@ class BerryBundle extends AbstractBundle
         }
 
         if (interface_exists(FormFactoryInterface::class)) {
-            $services->set(FormRenderer::class);
+            $formRenderer = $services->set(FormRenderer::class);
+
+            if (is_string($config['form_theme'])) {
+                $formRenderer->arg('$theme', service($config['form_theme']));
+            }
+
             $services->alias(FormRendererInterface::class, FormRenderer::class);
 
             $services
@@ -170,31 +186,5 @@ class BerryBundle extends AbstractBundle
         foreach ($locators->getProvidedServices() as $id => $_) {
             $locators->get((string) $id);
         }
-    }
-
-    /**
-     * @param ReflectionClass<object> $reflector
-     */
-    private static function hasRequiredRuntimeConstructorParameter(ReflectionClass $reflector): bool
-    {
-        $constructor = $reflector->getConstructor();
-
-        if ($constructor === null) {
-            return false;
-        }
-
-        foreach ($constructor->getParameters() as $parameter) {
-            if ($parameter->isOptional()) {
-                continue;
-            }
-
-            $type = $parameter->getType();
-
-            if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

@@ -9,13 +9,18 @@ use Override;
 use Berry\Symfony\View\AbstractComponent;
 use Berry\Symfony\View\Attribute\AsTwigView;
 use LogicException;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionNamedType;
+use ReflectionParameter;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireInline;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\DependencyInjection\TypedReference;
 
 final class AsTwigViewPass implements CompilerPassInterface
 {
@@ -59,7 +64,7 @@ final class AsTwigViewPass implements CompilerPassInterface
                 }
 
                 $views[$name] = $class;
-                $services += $this->constructorServices($class);
+                $services += $this->constructorServices($container, $class);
             }
         }
 
@@ -82,9 +87,9 @@ final class AsTwigViewPass implements CompilerPassInterface
 
     /**
      * @param class-string<AbstractComponent> $class
-     * @return array<string, Reference>
+     * @return array<string, TypedReference>
      */
-    private function constructorServices(string $class): array
+    private function constructorServices(ContainerBuilder $container, string $class): array
     {
         $constructor = (new ReflectionClass($class))->getConstructor();
 
@@ -96,15 +101,66 @@ final class AsTwigViewPass implements CompilerPassInterface
 
         foreach ($constructor->getParameters() as $parameter) {
             $type = $parameter->getType();
+            $typeName = $type instanceof ReflectionNamedType ? $type->getName() : 'mixed';
 
-            if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
+            $attributes = $this->autowiringAttributes($parameter);
+
+            if ($attributes === [] && (!$type instanceof ReflectionNamedType || $type->isBuiltin())) {
                 continue;
             }
 
-            $typeName = $type->getName();
-            $services[$typeName] = new Reference($typeName, ContainerInterface::IGNORE_ON_INVALID_REFERENCE);
+            // value objects are often registered as services that cannot be built, which must not
+            // break the container as long as templates pass the object themselves
+            $optional = $attributes === [] ? !$this->isService($container, $typeName) : $parameter->allowsNull();
+
+            $services[TwigViewExtension::serviceKey($class, $parameter)] = new TypedReference(
+                $typeName,
+                $typeName,
+                $optional
+                    ? ContainerInterface::IGNORE_ON_INVALID_REFERENCE
+                    : ContainerInterface::RUNTIME_EXCEPTION_ON_INVALID_REFERENCE,
+                $parameter->getName(),
+                $attributes,
+            );
         }
 
         return $services;
+    }
+
+    private function isService(ContainerBuilder $container, string $id): bool
+    {
+        if ($container->hasDefinition($id) && $container->getDefinition($id)->hasTag('container.excluded')) {
+            return false;
+        }
+
+        return $container->has($id);
+    }
+
+    /**
+     * @return list<Autowire|Target>
+     */
+    private function autowiringAttributes(ReflectionParameter $parameter): array
+    {
+        $attributes = [];
+
+        foreach ($parameter->getAttributes(Autowire::class, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+            $autowire = $attribute->newInstance();
+
+            // references cannot carry inline definitions
+            if ($autowire instanceof AutowireInline) {
+                continue;
+            }
+
+            // without a value (lazy: true) the service is still resolved by its type
+            if ($autowire->value !== null) {
+                $attributes[] = $autowire;
+            }
+        }
+
+        foreach ($parameter->getAttributes(Target::class) as $attribute) {
+            $attributes[] = $attribute->newInstance();
+        }
+
+        return $attributes;
     }
 }

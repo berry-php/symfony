@@ -20,10 +20,7 @@ trait WithFormRendering
      */
     protected function renderForm(FormView $view, array $variables = []): Element
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->renderForm(
-            $view,
-            $variables,
-        );
+        return $this->formRenderer()->renderForm($view, $variables);
     }
 
     /**
@@ -32,7 +29,7 @@ trait WithFormRendering
      */
     protected function formStart(FormView $view, array $variables = []): Form
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->formStart($view, $variables);
+        return $this->formRenderer()->formStart($view, $variables);
     }
 
     /**
@@ -41,7 +38,7 @@ trait WithFormRendering
      */
     protected function formRow(FormView $view, array $variables = []): ?Element
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->formRow($view, $variables);
+        return $this->formRenderer()->formRow($view, $variables);
     }
 
     /**
@@ -50,10 +47,7 @@ trait WithFormRendering
      */
     protected function formWidget(FormView $view, array $variables = []): ?Element
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->formWidget(
-            $view,
-            $variables,
-        );
+        return $this->formRenderer()->formWidget($view, $variables);
     }
 
     /**
@@ -62,11 +56,7 @@ trait WithFormRendering
      */
     protected function formLabel(FormView $view, ?string $label = null, array $variables = []): ?Element
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->formLabel(
-            $view,
-            $label,
-            $variables,
-        );
+        return $this->formRenderer()->formLabel($view, $label, $variables);
     }
 
     /**
@@ -75,7 +65,7 @@ trait WithFormRendering
      */
     protected function formHelp(FormView $view, array $variables = []): ?Element
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->formHelp($view, $variables);
+        return $this->formRenderer()->formHelp($view, $variables);
     }
 
     /**
@@ -84,10 +74,7 @@ trait WithFormRendering
      */
     protected function formErrors(FormView $view, array $variables = []): ?Element
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->formErrors(
-            $view,
-            $variables,
-        );
+        return $this->formRenderer()->formErrors($view, $variables);
     }
 
     /**
@@ -96,6 +83,11 @@ trait WithFormRendering
      */
     protected function formRest(FormView $view, array $variables = []): ?Element
     {
-        return ($this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer())->formRest($view, $variables);
+        return $this->formRenderer()->formRest($view, $variables);
+    }
+
+    private function formRenderer(): FormRendererInterface
+    {
+        return $this->formRendererLocator ?? ComponentServiceLocator::getFormRenderer();
     }
 }

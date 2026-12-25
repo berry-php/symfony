@@ -14,6 +14,8 @@ use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment as TwigEnvironment;
 
@@ -27,6 +29,8 @@ class ComponentServiceLocator extends AbstractServiceLocator
             CsrfTokenManagerInterface::class,
             IconFactoryInterface::class,
             Packages::class,
+            RequestStack::class,
+            CacheInterface::class,
             RouterInterface::class,
             TokenStorageInterface::class,
             TranslatorInterface::class,
@@ -59,6 +63,18 @@ class ComponentServiceLocator extends AbstractServiceLocator
     {
         /** @var Packages */
         return self::getService(Packages::class, 'symfony/asset');
+    }
+
+    public static function getRequestStack(): RequestStack
+    {
+        /** @var RequestStack */
+        return self::getService(RequestStack::class, 'symfony/framework-bundle');
+    }
+
+    public static function getCache(): CacheInterface
+    {
+        /** @var CacheInterface */
+        return self::getService(CacheInterface::class, 'symfony/cache');
     }
 
     public static function getRouter(): RouterInterface

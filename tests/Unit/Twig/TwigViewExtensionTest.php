@@ -155,7 +155,8 @@ test('TwigViewExtension injects services and passes runtime arguments', function
             'with_dependency' => TwigViewExtensionTestWithDependency::class,
         ],
         new ServiceLocator([
-            TwigViewExtensionTestDependency::class => fn() => new TwigViewExtensionTestDependency(),
+            TwigViewExtensionTestWithDependency::class . '::dependency' =>
+                fn() => new TwigViewExtensionTestDependency(),
         ]),
     );
 
@@ -181,7 +182,8 @@ test('TwigViewExtension resolves arguments through Twig', function (string $temp
             'exact_names' => TwigViewExtensionTestExactNames::class,
         ],
         new ServiceLocator([
-            TwigViewExtensionTestDependency::class => fn() => new TwigViewExtensionTestDependency(),
+            TwigViewExtensionTestLegacyArguments::class . '::dependency' =>
+                fn() => new TwigViewExtensionTestDependency(),
         ]),
     ));
 
@@ -222,7 +224,8 @@ test('TwigViewExtension rejects invalid arguments through Twig', function (strin
             'without_constructor' => TwigViewExtensionTestWithoutConstructor::class,
         ],
         new ServiceLocator([
-            TwigViewExtensionTestDependency::class => fn() => new TwigViewExtensionTestDependency(),
+            TwigViewExtensionTestWithDependency::class . '::dependency' =>
+                fn() => new TwigViewExtensionTestDependency(),
         ]),
     ));
 

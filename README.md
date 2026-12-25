@@ -102,7 +102,7 @@ namespace App\Controller;
 
 use App\View\AppLayout;
 use App\View\IndexPage;
-use Symfony\Component\HttpFoundation\Response;
+use Berry\Element;
 use Symfony\Component\Routing\Attribute\Route;
 
 class IndexController
@@ -112,24 +112,18 @@ class IndexController
     ) {}
 
     #[Route('/', name: 'app_index', methods: ['GET'])]
-    public function index(IndexPage $page): Response
+    public function index(IndexPage $page): Element
     {
-        // we create a page object wrapped inside our layout
-        $content = $this->layout->render('Index Page', $page->renderComponent());
-
-        // and last we turn the Berry element into a Symfony response
-        return $content->toResponse();
+        // we return the page wrapped inside our layout, the bundle turns it into a response
+        return $this->layout->render('Index Page', $page);
     }
 
     #[Route('/counter/{value}', name: 'app_counter', methods: ['POST'])]
-    public function counter(int $value, IndexPage $page): Response
+    public function counter(int $value, IndexPage $page): Element
     {
         // on a POST to "/counter/{value}" we want to only render the button again
-        // with an increased value so lets create the index page without layout
-        $content = $page->counterButton($value);
-
-        // and only call the counterButton
-        return $content->toResponse();
+        // with an increased value so we skip the layout and the rest of the page
+        return $page->counterButton($value);
     }
 }
 ```

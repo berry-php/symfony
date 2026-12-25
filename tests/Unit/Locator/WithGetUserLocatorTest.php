@@ -44,6 +44,8 @@ test('getUser uses injected locator', function () {
             return null;
         }
 
+        // only part of the interface in Symfony 7, where #[Override] would break Symfony 8
+        // @mago-ignore analysis:missing-override-attribute
         public function eraseCredentials(): void
         {
         }
@@ -92,6 +94,8 @@ test('getUser uses injected locator', function () {
         {
         }
 
+        // only part of the interface in Symfony 7, where #[Override] would break Symfony 8
+        // @mago-ignore analysis:missing-override-attribute
         public function eraseCredentials(): void
         {
         }

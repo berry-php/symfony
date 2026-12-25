@@ -37,7 +37,7 @@ final class ButtonFormElement extends AbstractFormElement
             };
         }
 
-        $label = $this->labelText($view, $vars['label'] ?? null, $vars, true);
+        $label = $this->labelText($view, $vars['label'] ?? null, $vars);
 
         return button()
             ->type($type)

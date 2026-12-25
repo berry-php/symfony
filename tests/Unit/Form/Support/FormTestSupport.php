@@ -16,6 +16,7 @@ use Berry\Symfony\Form\FormElementInterface;
 use Berry\Symfony\Form\FormElementRegistry;
 use Berry\Symfony\Form\FormRenderer;
 use Berry\Symfony\Form\FormRendererInterface;
+use Berry\Symfony\Form\FormTheme;
 use LogicException;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormView;
@@ -99,8 +100,11 @@ final class FormTestSupport
     /**
      * @param iterable<FormElementInterface>|null $elements
      */
-    public static function renderer(?iterable $elements = null, ?TranslatorInterface $translator = null): FormRenderer
-    {
+    public static function renderer(
+        ?iterable $elements = null,
+        ?TranslatorInterface $translator = null,
+        FormTheme $theme = new FormTheme(),
+    ): FormRenderer {
         $elements ??= [
             new ButtonFormElement($translator),
             new CheckboxFormElement($translator),
@@ -109,7 +113,7 @@ final class FormTestSupport
             new TextAreaFormElement($translator),
         ];
 
-        return new FormRenderer(new FormElementRegistry($elements), $translator);
+        return new FormRenderer(new FormElementRegistry($elements), $translator, $theme);
     }
 
     public static function dummyRenderer(): FormRendererInterface

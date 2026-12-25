@@ -45,7 +45,7 @@ final class BerryExtensions
             ?string $domain = null,
             ?string $locale = null,
             ?TranslatorInterface $translator = null,
-            ?bool $escape = true,
+            bool $escape = true,
         ): HtmlTag {
             $text = ($translator ?? ComponentServiceLocator::getTranslator())->trans(
                 $id,
@@ -67,14 +67,6 @@ final class BerryExtensions
         return static function (HtmlTag $node, mixed ...$vars): HtmlTag {
             $dumper = new HtmlDumper();
             $cloner = new VarCloner();
-
-            if (count($vars) === 0) {
-                return $node;
-            }
-
-            if (array_key_exists(0, $vars) && count($vars) === 1) {
-                return $node->unsafeRaw($dumper->dump($cloner->cloneVar($vars[0]), true));
-            }
 
             /** @var mixed $var */
             foreach ($vars as $var) {

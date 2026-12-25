@@ -12,6 +12,7 @@ use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionUnionType;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -46,13 +47,23 @@ final class TwigViewExtension extends AbstractExtension
     }
 
     /**
+     * @internal
+     *
+     * @param class-string<AbstractComponent> $componentClass
+     */
+    public static function serviceKey(string $componentClass, ReflectionParameter $parameter): string
+    {
+        return $componentClass . '::' . $parameter->getName();
+    }
+
+    /**
      * @param class-string<AbstractComponent> $componentClass
      * @param mixed[] $arguments
      */
     private function render(string $componentClass, array $arguments): string
     {
         // Components intentionally have different constructors; their arguments are resolved below.
-        // @mago-expect analysis:too-many-arguments,analysis:unsafe-instantiation
+        // @mago-expect analysis:unsafe-instantiation
         return (new $componentClass(...$this->constructorArguments($componentClass, $arguments)))->toString();
     }
 
@@ -69,14 +80,16 @@ final class TwigViewExtension extends AbstractExtension
         $constructorArguments = [];
 
         foreach ($constructor?->getParameters() ?? [] as $parameter) {
-            $service = $this->serviceArgument($parameter);
+            $name = $parameter->getName();
+            $serviceKey = self::serviceKey($componentClass, $parameter);
 
-            if ($service !== null) {
-                $constructorArguments[] = $service;
+            if (
+                $this->services?->has($serviceKey)
+                && !$this->acceptsObject($parameter, $arguments[$name] ?? $arguments[$position] ?? null)
+            ) {
+                $constructorArguments[] = $this->services->get($serviceKey);
                 continue;
             }
-
-            $name = $parameter->getName();
 
             if (array_key_exists($name, $arguments)) {
                 if (array_key_exists($position, $arguments)) {
@@ -130,30 +143,22 @@ final class TwigViewExtension extends AbstractExtension
         return $constructorArguments;
     }
 
-    private function serviceArgument(ReflectionParameter $parameter): ?object
+    private function acceptsObject(ReflectionParameter $parameter, mixed $argument): bool
     {
         $type = $parameter->getType();
 
-        if (!$type instanceof ReflectionNamedType || $type->isBuiltin() || $this->services === null) {
-            return null;
+        foreach ($type instanceof ReflectionUnionType ? $type->getTypes() : [$type] as $candidate) {
+            if (!$candidate instanceof ReflectionNamedType) {
+                continue;
+            }
+
+            $className = $candidate->getName();
+
+            if ($argument instanceof $className) {
+                return true;
+            }
         }
 
-        $typeName = $type->getName();
-
-        if (!$this->services->has($typeName)) {
-            return null;
-        }
-
-        /** @var mixed $service */
-        $service = $this->services->get($typeName);
-
-        if (!is_object($service)) {
-            throw new LogicException(sprintf(
-                'Service "%s" used when rendering Twig views must be an object.',
-                $typeName,
-            ));
-        }
-
-        return $service;
+        return false;
     }
 }

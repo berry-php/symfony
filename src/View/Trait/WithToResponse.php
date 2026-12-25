@@ -11,7 +11,7 @@ trait WithToResponse
     abstract public function toString(): string;
 
     /**
-     * Tranform into Symfony Response
+     * Transform into Symfony Response
      *
      * @param array<string, mixed> $headers
      */

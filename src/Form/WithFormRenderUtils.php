@@ -19,19 +19,7 @@ trait WithFormRenderUtils
 
     protected function strval(mixed $value): string
     {
-        if ($value instanceof Stringable) {
-            return (string) $value;
-        }
-
-        if ($value === null) {
-            return '';
-        }
-
-        if (is_bool($value)) {
-            return $value ? '1' : '0';
-        }
-
-        if (is_scalar($value)) {
+        if ($value === null || is_scalar($value) || $value instanceof Stringable) {
             return (string) $value;
         }
 
@@ -67,7 +55,7 @@ trait WithFormRenderUtils
      */
     protected function applyElementAttributes(HtmlTag|HtmlVoidTag $tag, mixed $attributes): HtmlTag|HtmlVoidTag
     {
-        foreach (self::normalizeAttributes($attributes) as $name => $value) {
+        foreach ($this->normalizeAttributes($attributes) as $name => $value) {
             if ($value === false || $value === null || $name === '') {
                 continue;
             }
@@ -149,10 +137,6 @@ trait WithFormRenderUtils
      */
     protected function hasBlockPrefix(FormView $view, string|array $prefixes): bool
     {
-        if (!is_array($prefixes)) {
-            $prefixes = [$prefixes];
-        }
-
         /** @var mixed $blockPrefixes */
         $blockPrefixes = $view->vars['block_prefixes'] ?? null;
 
@@ -160,13 +144,8 @@ trait WithFormRenderUtils
             return false;
         }
 
-        /** @var mixed $prefix */
-        foreach ($blockPrefixes as $prefix) {
-            if (!is_string($prefix)) {
-                continue;
-            }
-
-            if (in_array($prefix, $prefixes, true)) {
+        foreach ((array) $prefixes as $prefix) {
+            if (in_array($prefix, $blockPrefixes, true)) {
                 return true;
             }
         }
@@ -198,26 +177,7 @@ trait WithFormRenderUtils
             $tag->flag('disabled');
         }
 
-        /** @var string[] $describedBy */
-        $describedBy = [];
-
-        /** @var mixed $help */
-        $help = $variables['help'] ?? null;
-
-        if ($help !== null && $help !== false) {
-            $describedBy[] = $this->arrayGetString($variables, 'help_id', $this->helpId($id));
-        }
-
-        if (count($this->errors($view)) > 0) {
-            $tag->ariaInvalid();
-            $describedBy[] = $this->errorId($id);
-        }
-
-        if (count($describedBy) > 0) {
-            $tag->ariaDescribedby(implode(' ', $describedBy));
-        }
-
-        return $this->applyElementAttributes($tag, $this->translatedAttributes($variables['attr'] ?? [], $variables));
+        return $this->applyDescriptionAttributes($tag, $view, $variables);
     }
 
     /**
@@ -234,8 +194,24 @@ trait WithFormRenderUtils
         $id = $this->viewId($variables);
 
         if ($id !== '') {
-            $tag->attr('id', $this->viewId($variables), escapeKey: false);
+            $tag->attr('id', $id, escapeKey: false);
         }
+
+        return $this->applyDescriptionAttributes($tag, $view, $variables);
+    }
+
+    /**
+     * @template Tag of HtmlTag|HtmlVoidTag
+     * @param Tag $tag
+     * @param array<string, mixed> $variables
+     * @return Tag
+     */
+    private function applyDescriptionAttributes(
+        HtmlTag|HtmlVoidTag $tag,
+        FormView $view,
+        array $variables,
+    ): HtmlTag|HtmlVoidTag {
+        $id = $this->viewId($variables);
 
         /** @var string[] $describedBy */
         $describedBy = [];
@@ -266,23 +242,24 @@ trait WithFormRenderUtils
      */
     protected function translatedAttributes(mixed $attributes, array $variables): array
     {
-        $attributes = $this->normalizeAttributes($attributes);
+        $attributes = is_array($attributes) ? $attributes : [];
 
         $domain = $this->transDomain($variables);
 
         $transParams = $this->transParams($variables, 'attr_translation_parameters');
 
         foreach (['placeholder', 'title'] as $name) {
-            if (!array_key_exists($name, $attributes) || $attributes[$name] === null || $attributes[$name] === false) {
+            /** @var mixed $value */
+            $value = $attributes[$name] ?? null;
+
+            if ($value === null || $value === false) {
                 continue;
             }
 
-            $attributes[$name] = $domain === false
-                ? $this->strval($attributes[$name])
-                : $this->trans($attributes[$name], $transParams, $domain);
+            $attributes[$name] = $this->trans($value, $transParams, $domain);
         }
 
-        return $attributes;
+        return $this->normalizeAttributes($attributes);
     }
 
     /**
@@ -306,8 +283,12 @@ trait WithFormRenderUtils
     /**
      * @param array<string, mixed> $variables
      */
-    protected function labelText(FormView $view, mixed $label, array $variables = [], bool $button = false): string
+    protected function labelText(FormView $view, mixed $label, array $variables = []): string
     {
+        if ($label === false) {
+            return '';
+        }
+
         $vars = $this->vars($view, $variables);
 
         if ($label === null || $label === '') {
@@ -331,9 +312,8 @@ trait WithFormRenderUtils
 
         $domain = $this->transDomain($vars);
         $transParams = $this->transParams($vars, 'label_translation_parameters');
-        $translated = $this->trans($label, $transParams, $domain);
 
-        return $translated === '' && $button ? $this->humanize($this->strval($vars['name'] ?? '')) : $translated;
+        return $this->trans($label, $transParams, $domain);
     }
 
     /**
@@ -360,7 +340,6 @@ trait WithFormRenderUtils
      */
     protected function filterArrayStringKeys(array $vars): array
     {
-        /** @var array<string, mixed> */
         return array_filter($vars, static fn(mixed $key): bool => is_string($key), ARRAY_FILTER_USE_KEY);
     }
 

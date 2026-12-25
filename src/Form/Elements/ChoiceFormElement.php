@@ -15,6 +15,7 @@ use Symfony\Component\Form\FormView;
 use function Berry\Html\optgroup;
 use function Berry\Html\option;
 use function Berry\Html\select;
+use function Berry\unsafeRawText;
 
 final class ChoiceFormElement extends AbstractFormElement
 {
@@ -35,9 +36,8 @@ final class ChoiceFormElement extends AbstractFormElement
         $preferredChoices = $this->filterChoiceViews($vars['preferred_choices'] ?? []);
         $choices = $this->filterChoiceViews($vars['choices'] ?? []);
 
-        if (!$this->arrayGetBool($vars, 'duplicate_preferred_choices', true) && count($preferredChoices) > 0) {
-            $choices = $this->removeChoiceValues($choices, $this->choiceValues($preferredChoices));
-        }
+        // a choice present in both lists must only be selected once, otherwise the browser submits it twice
+        $selectPreferred = !$this->arrayGetBool($vars, 'duplicate_preferred_choices', true);
 
         /** @var mixed $placeholder */
         $placeholder = $vars['placeholder'] ?? null;
@@ -46,34 +46,36 @@ final class ChoiceFormElement extends AbstractFormElement
             ->map(fn($select) => $this->applyWidgetAttributes($select, $view, $vars))
             ->multiple($multiple)
             ->children([
-                ...(
-                    !$multiple && $placeholder !== null
-                        ? [
-                            option()
-                                ->value('')
-                                ->selected($this->isSelected($vars, ''))
-                                ->map(fn(Option $option): Option => $this->applyElementAttributes(
-                                    $option,
-                                    $vars['placeholder_attr'] ?? [],
-                                ))
-                                ->text($this->trans(
-                                    $placeholder,
-                                    [],
-                                    $this->transDomain($vars, 'choice_translation_domain'),
-                                )),
-                        ] : []
-                ),
-                ...$this->renderChoices($preferredChoices, $vars),
-                ...(
-                    count($preferredChoices) > 0 && count($choices) > 0
-                        ? [
-                            option()
-                                ->disabled()
-                                ->text($this->arrayGetString($vars, 'separator', '-------------------')),
-                        ] : []
-                ),
+                !$multiple && $placeholder !== null
+                    ? option()
+                        ->value('')
+                        ->selected($this->isSelected($vars, ''))
+                        ->map(fn(Option $option): Option => $this->applyElementAttributes(
+                            $option,
+                            $vars['placeholder_attr'] ?? [],
+                        ))
+                        ->text($this->trans($placeholder, [], $this->transDomain($vars)))
+                    : null,
+                ...$this->renderChoices($preferredChoices, $vars, $selectPreferred),
+                count($preferredChoices) > 0 && count($choices) > 0 ? $this->renderSeparator($vars) : null,
                 ...$this->renderChoices($choices, $vars),
             ]);
+    }
+
+    /**
+     * @param array<string, mixed> $vars
+     */
+    private function renderSeparator(array $vars): ?Element
+    {
+        if (!isset($vars['separator'])) {
+            return null;
+        }
+
+        $separator = $this->strval($vars['separator']);
+
+        return $this->arrayGetBool($vars, 'separator_html')
+            ? unsafeRawText($separator)
+            : option()->disabled()->text($separator);
     }
 
     /**
@@ -97,17 +99,17 @@ final class ChoiceFormElement extends AbstractFormElement
      * @param ChoiceGroupView|ChoiceView $choice
      * @param array<string, mixed> $vars
      */
-    private function renderChoice(ChoiceGroupView|ChoiceView $choice, array $vars): Element
+    private function renderChoice(ChoiceGroupView|ChoiceView $choice, array $vars, bool $selectable): Element
     {
         if ($choice instanceof ChoiceGroupView) {
             return optgroup()
                 ->label($this->trans($choice->label, [], $this->transDomain($vars, 'choice_translation_domain')))
-                ->children($this->renderChoices($this->filterChoiceViews($choice->choices), $vars));
+                ->children($this->renderChoices($this->filterChoiceViews($choice->choices), $vars, $selectable));
         }
 
         return option()
             ->value($choice->value)
-            ->selected($this->isSelected($vars, $choice->value))
+            ->selected($selectable && $this->isSelected($vars, $choice->value))
             ->map(fn(Option $option): Option => $this->applyElementAttributes($option, $choice->attr))
             ->text($this->trans(
                 $choice->label,
@@ -121,11 +123,12 @@ final class ChoiceFormElement extends AbstractFormElement
      * @param array<string, mixed> $vars
      * @return Element[]
      */
-    private function renderChoices(array $choices, array $vars): array
+    private function renderChoices(array $choices, array $vars, bool $selectable = true): array
     {
         return array_map(fn(ChoiceGroupView|ChoiceView $choice): Element => $this->renderChoice(
             $choice,
             $vars,
+            $selectable,
         ), array_values($choices));
     }
 
@@ -156,57 +159,5 @@ final class ChoiceFormElement extends AbstractFormElement
         }
 
         return $choiceValue === $this->strval($value);
-    }
-
-    /**
-     * @param array<int|string, ChoiceGroupView|ChoiceView> $choices
-     * @return array<string, true>
-     */
-    private function choiceValues(array $choices): array
-    {
-        $values = [];
-
-        foreach ($choices as $choice) {
-            if ($choice instanceof ChoiceView) {
-                $values[$choice->value] = true;
-                continue;
-            }
-
-            foreach ($this->choiceValues($this->filterChoiceViews($choice->choices)) as $value => $_) {
-                $values[$value] = true;
-            }
-        }
-
-        return $values;
-    }
-
-    /**
-     * @param array<int|string, ChoiceGroupView|ChoiceView> $choices
-     * @param array<string, true> $values
-     * @return array<int|string, ChoiceGroupView|ChoiceView>
-     */
-    private function removeChoiceValues(array $choices, array $values): array
-    {
-        $filtered = [];
-
-        foreach ($choices as $key => $choice) {
-            if ($choice instanceof ChoiceView) {
-                if (!isset($values[$choice->value])) {
-                    $filtered[$key] = $choice;
-                }
-
-                continue;
-            }
-
-            $remainingChoices = $this->removeChoiceValues($this->filterChoiceViews($choice->choices), $values);
-            if (count($remainingChoices) === 0) {
-                continue;
-            }
-
-            $group = new ChoiceGroupView($choice->label, $remainingChoices);
-            $filtered[$key] = $group;
-        }
-
-        return $filtered;
     }
 }
